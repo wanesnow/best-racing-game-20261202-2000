@@ -74,6 +74,7 @@ export class HarborRenderer {
       context.drawImage(this.backdrop, 0, 0);
     }
     this.drawTireMarks(context);
+    if (this.circuit.config.wet) this.drawLighthouseBeam(context,clock);
     for (const particle of this.particles) {
       context.globalAlpha = clamp(particle.life / .7, 0, .65);
       context.fillStyle = particle.color;
@@ -83,10 +84,12 @@ export class HarborRenderer {
     }
     context.globalAlpha = 1;
     const cars = [race.player, ...race.rivals].sort((first, second) => first.y - second.y);
+    if (this.circuit.config.wet) for (const vehicle of cars) this.drawHeadlights(context,vehicle);
     for (const vehicle of cars) this.drawCar(context, vehicle, clock, vehicle === race.player, !inGarage);
     if (race.phase === 'finished') this.drawConfetti(context, clock);
     if (this.circuit.config.wet) this.drawRain(context, clock);
     context.restore();
+    this.drawInterfaceBackdrop(context);
     if (inGarage) this.drawGarageCaption(context);
     if (follow) this.drawMiniMap(context, race);
     if (race.phase !== 'garage') this.drawProgressRibbon(context, race);
@@ -107,6 +110,36 @@ export class HarborRenderer {
         context.stroke();
       }
     }
+  }
+
+  drawInterfaceBackdrop(context) {
+    context.fillStyle = '#102f35';context.fillRect(0,83,1280,94);
+    context.fillStyle = '#0a303bdd';context.fillRect(1023,177,257,510);
+    const topShade = context.createLinearGradient(0,176,0,201);
+    topShade.addColorStop(0,'#102f3577');topShade.addColorStop(1,'#102f3500');
+    context.fillStyle = topShade;context.fillRect(0,176,1023,25);
+    const bottomShade = context.createLinearGradient(0,658,0,773);
+    bottomShade.addColorStop(0,'#102f3500');bottomShade.addColorStop(.55,'#102f35ed');bottomShade.addColorStop(1,'#102f35');
+    context.fillStyle = bottomShade;context.fillRect(0,658,1280,142);
+  }
+
+  drawLighthouseBeam(context,clock) {
+    context.save();context.translate(692,432);context.rotate(clock * .3);
+    const beam = context.createLinearGradient(0,0,190,0);
+    beam.addColorStop(0,'#ffda9634');beam.addColorStop(1,'#ffda9600');
+    context.fillStyle = beam;context.beginPath();context.moveTo(0,0);context.lineTo(190,-24);context.lineTo(190,24);context.closePath();context.fill();
+    context.restore();
+  }
+
+  drawHeadlights(context,vehicle) {
+    context.save();context.translate(vehicle.x,vehicle.y);context.rotate(vehicle.angle);context.globalCompositeOperation = 'screen';
+    const beam = context.createLinearGradient(13,0,94,0);
+    beam.addColorStop(0,'#ffeac44b');beam.addColorStop(.65,'#ffeac417');beam.addColorStop(1,'#ffeac400');
+    context.fillStyle = beam;
+    for (const side of [-1,1]) {
+      context.beginPath();context.moveTo(13,side * 6);context.lineTo(94,side * 6 - 14);context.lineTo(94,side * 6 + 14);context.closePath();context.fill();
+    }
+    context.restore();
   }
 
   drawCar(context, vehicle, clock, player, showLabels) {
@@ -164,6 +197,8 @@ export class HarborRenderer {
       if (vehicle.drift > .25 || vehicle.boosting) {
         context.font = 'bold 10px Arial';context.fillStyle = vehicle.boosting ? '#d8f6bd' : '#ffe3b0';
         context.fillText(vehicle.boosting ? 'SURGE!' : 'SLIDING', vehicle.x, vehicle.y + 39);
+      } else if (vehicle.draft > .3) {
+        context.font = 'bold 9px Arial';context.fillStyle = '#c0e4dd';context.fillText('SLIPSTREAM',vehicle.x,vehicle.y + 37);
       }
     }
   }
@@ -181,6 +216,10 @@ export class HarborRenderer {
     roundedRect(context, 836, 545, 167, 111, 4, '#153d42e8');
     context.save();context.translate(848, 550);context.scale(.15, .15);context.translate(-100, -170);
     this.circuit.drawPath(context);context.lineWidth = 23;context.strokeStyle = '#819b85';context.stroke();
+    const finish = this.circuit.pointAt(0);
+    context.save();context.translate(finish.x,finish.y);context.rotate(finish.angle);
+    for (let stripe = 0; stripe < 6; stripe++) {context.fillStyle = stripe % 2 ? '#173b42' : '#f4edce';context.fillRect(-5,-30 + stripe * 10,10,10);}
+    context.restore();
     for (const car of [...race.rivals, race.player]) {
       context.fillStyle = car.color;context.beginPath();context.arc(car.x, car.y, car === race.player ? 16 : 11, 0, Math.PI * 2);context.fill();
     }
@@ -189,30 +228,30 @@ export class HarborRenderer {
   }
 
   drawProgressRibbon(context, race) {
-    const x = 37;
+    const worldX = 37;
     const width = 959;
-    context.fillStyle = '#cde1ce22';context.fillRect(x, 178, width, 2);
+    context.fillStyle = '#cde1ce22';context.fillRect(worldX, 178, width, 2);
     for (const vehicle of [...race.rivals, race.player]) {
       const progress = clamp(vehicle.progress / (this.circuit.length * 3), 0, 1);
       context.fillStyle = vehicle.color;
-      context.beginPath();context.arc(x + progress * width, 179, vehicle.isPlayer ? 4 : 2.5, 0, Math.PI * 2);context.fill();
+      context.beginPath();context.arc(worldX + progress * width, 179, vehicle.isPlayer ? 4 : 2.5, 0, Math.PI * 2);context.fill();
     }
   }
 
   drawRain(context, clock) {
     context.lineWidth = 1;context.strokeStyle = '#bbddd326';
-    for (let index = 0; index < 45; index++) {
-      const x = (index * 117.9 + clock * 48) % 1010;
-      const y = 180 + (index * 71.5 + clock * 167) % 470;
-      context.beginPath();context.moveTo(x, y);context.lineTo(x - 4, y + 11);context.stroke();
+    for (let index = 0; index < 75; index++) {
+      const worldX = (index * 117.9 + clock * 48) % 1010;
+      const worldY = 180 + (index * 71.5 + clock * 167) % 470;
+      context.beginPath();context.moveTo(worldX, worldY);context.lineTo(worldX - 4, worldY + 11);context.stroke();
     }
   }
 
   drawConfetti(context, clock) {
     for (let index = 0; index < 68; index++) {
-      const x = 170 + (index * 61.17 + Math.sin(clock + index) * 28) % 780;
-      const y = 180 + (index * 29.53 + clock * 48) % 450;
-      context.save();context.translate(x, y);context.rotate(clock + index);context.fillStyle = ['#f97750','#c4efce','#f3be50'][index % 3];context.fillRect(-2, -1, 4, 7);context.restore();
+      const worldX = 170 + (index * 61.17 + Math.sin(clock + index) * 28) % 780;
+      const worldY = 180 + (index * 29.53 + clock * 48) % 450;
+      context.save();context.translate(worldX, worldY);context.rotate(clock + index);context.fillStyle = ['#f97750','#c4efce','#f3be50'][index % 3];context.fillRect(-2, -1, 4, 7);context.restore();
     }
   }
 }

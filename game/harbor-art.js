@@ -4,19 +4,19 @@ export function drawHarborScenery(context, circuit) {
   const random = seededRandom(circuit.config.seed);
   const wet = circuit.config.wet;
   const ocean = context.createLinearGradient(100, 130, 1000, 760);
-  ocean.addColorStop(0, wet ? '#2a5966' : '#397e80');
-  ocean.addColorStop(.6, wet ? '#22505a' : '#286b70');
+  ocean.addColorStop(0, wet ? '#203c51' : '#397e80');
+  ocean.addColorStop(.6, wet ? '#1b3a4b' : '#286b70');
   ocean.addColorStop(1, '#174951');
   context.fillStyle = ocean;
   context.fillRect(0, 0, 1280, 800);
   for (let wave = 0; wave < 340; wave++) {
-    const x = random() * 1080;
-    const y = 175 + random() * 510;
+    const worldX = random() * 1080;
+    const worldY = 175 + random() * 510;
     context.strokeStyle = wave % 3 ? '#d0ece017' : '#f6f0d329';
     context.lineWidth = 1;
     context.beginPath();
-    context.moveTo(x, y);
-    context.bezierCurveTo(x + 8, y - 3, x + 17, y + 3, x + 27, y - 1);
+    context.moveTo(worldX, worldY);
+    context.bezierCurveTo(worldX + 8, worldY - 3, worldX + 17, worldY + 3, worldX + 27, worldY - 1);
     context.stroke();
   }
   drawBoat(context, 100, 260, .4, '#f0e8c8', 1);
@@ -53,20 +53,26 @@ export function drawHarborScenery(context, circuit) {
   drawTreesOutsideRoad(context, circuit, random);
   drawStartFinish(context, circuit);
   drawTrackLabels(context, circuit);
-  context.fillStyle = '#092e38aa';
-  context.fillRect(1023, 172, 257, 515);
-  const bottom = context.createLinearGradient(0, 657, 0, 780);
-  bottom.addColorStop(0, '#102f3500');
-  bottom.addColorStop(.55, '#102f35ed');
-  bottom.addColorStop(1, '#102f35');
-  context.fillStyle = bottom;
-  context.fillRect(0, 657, 1280, 143);
-  const top = context.createLinearGradient(0, 81, 0, 235);
-  top.addColorStop(0, '#102f35');
-  top.addColorStop(.65, '#102f35ea');
-  top.addColorStop(1, '#102f3500');
-  context.fillStyle = top;
-  context.fillRect(0, 81, 1280, 154);
+  if (wet) drawNightHarborLighting(context,circuit);
+}
+
+function drawNightHarborLighting(context,circuit) {
+  context.fillStyle = '#10263e45';
+  context.fillRect(0,0,1280,800);
+  for (let progress = 20; progress < circuit.length; progress += 117) {
+    const lamp = circuit.pointAt(progress,circuit.width / 2 + 10);
+    const glow = context.createRadialGradient(lamp.x,lamp.y,2,lamp.x,lamp.y,46);
+    glow.addColorStop(0,'#ffd49979');glow.addColorStop(.35,'#ffd49928');glow.addColorStop(1,'#ffd49900');
+    context.fillStyle = glow;context.fillRect(lamp.x - 46,lamp.y - 46,92,92);
+    roundedRect(context,lamp.x - 2,lamp.y + 2,4,6,1,'#132c3b');
+    context.fillStyle = '#ffe6a9';context.beginPath();context.arc(lamp.x,lamp.y,2.3,0,Math.PI * 2);context.fill();
+  }
+  const beacon = context.createRadialGradient(692,432,2,692,432,65);
+  beacon.addColorStop(0,'#ffd58191');beacon.addColorStop(.25,'#ffd58125');beacon.addColorStop(1,'#ffd58100');
+  context.fillStyle = beacon;context.fillRect(627,367,130,130);
+  for (const windowPosition of [[343,477],[355,477],[367,477],[399,477],[410,477],[748,385],[760,385],[800,385],[386,559],[399,559],[412,559]]) {
+    roundedRect(context,windowPosition[0],windowPosition[1],6,3,1,'#e8c793');
+  }
 }
 
 function drawInfield(context, circuit, random) {
@@ -106,12 +112,12 @@ function drawInfield(context, circuit, random) {
   drawBuilding(context, 735, 350, 84, 40, '#d18661', 'TIDE WORKS');
   drawBuilding(context, 374, 540, 77, 24, '#708571', 'GARAGE');
   for (let tree = 0; tree < 72; tree++) {
-    const x = 275 + random() * 600;
-    const y = 289 + random() * 280;
-    const nearest = circuit.nearest({ x, y });
-    const lagoon = ((x - 667) / 132) ** 2 + ((y - 481) / 62) ** 2;
-    if (nearest.distance < 53 || lagoon < 1.2 || (x > 315 && x < 450 && y > 425 && y < 485) || (x > 713 && x < 839 && y < 411)) continue;
-    drawTree(context, x, y, 6 + random() * 7, tree % 3);
+    const worldX = 275 + random() * 600;
+    const worldY = 289 + random() * 280;
+    const nearest = circuit.nearest({ x: worldX, y: worldY });
+    const lagoon = ((worldX - 667) / 132) ** 2 + ((worldY - 481) / 62) ** 2;
+    if (nearest.distance < 53 || lagoon < 1.2 || (worldX > 315 && worldX < 450 && worldY > 425 && worldY < 485) || (worldX > 713 && worldX < 839 && worldY < 411)) continue;
+    drawTree(context, worldX, worldY, 6 + random() * 7, tree % 3);
   }
   context.fillStyle = '#4a665c';
   context.font = 'bold 11px Arial';
@@ -220,7 +226,7 @@ function drawTrackLabels(context, circuit) {
   context.fillText(circuit.config.tag, 47, 207);
   context.font = '8px Arial';
   context.fillStyle = '#b5d4c47f';
-  context.fillText(`${(circuit.length * .85 / 3600).toFixed(2)} KM / ${circuit.config.wet ? 'WET ASPHALT' : 'DRY ASPHALT'} / CLOCKWISE`, 47, 222);
+  context.fillText(`${(circuit.length * .85 / 3600).toFixed(2)} KM / ${circuit.config.wet ? 'NIGHT · WET' : 'DAYLIGHT · DRY'} / CLOCKWISE`, 47, 222);
   context.save();
   context.translate(95, 476);
   context.rotate(-Math.PI / 2);
@@ -234,18 +240,18 @@ function drawTrackLabels(context, circuit) {
   context.fillText('NORTH WATCH', 746, 198);
 }
 
-function drawTree(context, x, y, radius, variant) {
+function drawTree(context, worldX, worldY, radius, variant) {
   context.fillStyle = '#113b3440';
   context.beginPath();
-  context.ellipse(x + 5, y + 5, radius * 1.2, radius * .65, .25, 0, Math.PI * 2);
+  context.ellipse(worldX + 5, worldY + 5, radius * 1.2, radius * .65, .25, 0, Math.PI * 2);
   context.fill();
   context.fillStyle = ['#4c7b58','#638b62','#759566'][variant];
   context.beginPath();
-  context.arc(x, y, radius, 0, Math.PI * 2);
+  context.arc(worldX, worldY, radius, 0, Math.PI * 2);
   context.fill();
   context.fillStyle = '#a2b67b77';
   context.beginPath();
-  context.arc(x - radius * .3, y - radius * .3, radius * .65, 0, Math.PI * 2);
+  context.arc(worldX - radius * .3, worldY - radius * .3, radius * .65, 0, Math.PI * 2);
   context.fill();
 }
 
@@ -257,27 +263,27 @@ function drawTreesOutsideRoad(context, circuit, random) {
   }
 }
 
-function drawBuilding(context, x, y, width, height, color, label) {
-  roundedRect(context, x + 5, y + 7, width, height, 3, '#224b4544');
-  roundedRect(context, x, y, width, height, 2, '#d9c8a2');
-  roundedRect(context, x + 3, y + 3, width - 6, height - 9, 1, color);
+function drawBuilding(context, worldX, worldY, width, height, color, label) {
+  roundedRect(context, worldX + 5, worldY + 7, width, height, 3, '#224b4544');
+  roundedRect(context, worldX, worldY, width, height, 2, '#d9c8a2');
+  roundedRect(context, worldX + 3, worldY + 3, width - 6, height - 9, 1, color);
   context.fillStyle = '#f4deac70';
-  for (let panel = 8; panel < width - 8; panel += 9) context.fillRect(x + panel, y + 4, 1, height - 11);
+  for (let panel = 8; panel < width - 8; panel += 9) context.fillRect(worldX + panel, worldY + 4, 1, height - 11);
   context.fillStyle = '#12373c';
-  context.fillRect(x + 12, y + height - 6, width - 25, 4);
+  context.fillRect(worldX + 12, worldY + height - 6, width - 25, 4);
   context.fillStyle = '#f4edce';
   context.textAlign = 'center';
   context.font = 'bold 7px Arial';
-  context.fillText(label, x + width / 2, y + height / 2);
+  context.fillText(label, worldX + width / 2, worldY + height / 2);
 }
 
-function drawLighthouse(context, x, y) {
+function drawLighthouse(context, worldX, worldY) {
   context.fillStyle = '#d9caa0';
   context.beginPath();
-  context.ellipse(x, y + 15, 20, 10, 0, 0, Math.PI * 2);
+  context.ellipse(worldX, worldY + 15, 20, 10, 0, 0, Math.PI * 2);
   context.fill();
   context.save();
-  context.translate(x, y);
+  context.translate(worldX, worldY);
   context.fillStyle = '#0c3b4444';
   context.beginPath();
   context.moveTo(-6, 12);
@@ -307,11 +313,11 @@ function drawLighthouse(context, x, y) {
   context.restore();
 }
 
-function drawShippingContainers(context, x, y, rows) {
+function drawShippingContainers(context, worldX, worldY, rows) {
   for (let row = 0; row < rows; row++) {
     for (let column = 0; column < 2; column++) {
-      const left = x + column * 25;
-      const top = y + row * 16;
+      const left = worldX + column * 25;
+      const top = worldY + row * 16;
       roundedRect(context, left + 3, top + 3, 23, 12, 1, '#173d4144');
       roundedRect(context, left, top, 23, 12, 1, ['#d18863','#d1b370','#678b89'][row % 3]);
       context.strokeStyle = '#fff2c744';
@@ -323,8 +329,8 @@ function drawShippingContainers(context, x, y, rows) {
   }
 }
 
-function drawCrane(context, x, y, angle) {
-  context.save();context.translate(x, y);context.rotate(angle);
+function drawCrane(context, worldX, worldY, angle) {
+  context.save();context.translate(worldX, worldY);context.rotate(angle);
   context.strokeStyle = '#2b544766';context.lineWidth = 7;
   context.beginPath();context.moveTo(5, 5);context.lineTo(30, -45);context.lineTo(71, -32);context.stroke();
   context.strokeStyle = '#e9b466';context.lineWidth = 5;
@@ -337,28 +343,28 @@ function drawCrane(context, x, y, angle) {
   context.restore();
 }
 
-function drawPier(context, x, y, width, height, color) {
-  roundedRect(context, x + 5, y + 7, width, height, 2, '#0d39494a');
-  context.fillStyle = color;context.fillRect(x, y, width, height);
+function drawPier(context, worldX, worldY, width, height, color) {
+  roundedRect(context, worldX + 5, worldY + 7, width, height, 2, '#0d39494a');
+  context.fillStyle = color;context.fillRect(worldX, worldY, width, height);
   context.strokeStyle = '#f1d2a541';context.lineWidth = 1;
   for (let plank = 5; plank < width; plank += 6) {
-    context.beginPath();context.moveTo(x + plank, y);context.lineTo(x + plank, y + height);context.stroke();
+    context.beginPath();context.moveTo(worldX + plank, worldY);context.lineTo(worldX + plank, worldY + height);context.stroke();
   }
-  for (let bollard = 5; bollard < width; bollard += 25) roundedRect(context, x + bollard, y - 2, 4, 5, 1, '#294d46');
+  for (let bollard = 5; bollard < width; bollard += 25) roundedRect(context, worldX + bollard, worldY - 2, 4, 5, 1, '#294d46');
 }
 
-function drawGrandstand(context, x, y, width, height, roof) {
-  roundedRect(context, x + 4, y + 5, width, height, 2, '#123c4355');
-  roundedRect(context, x, y, width, height, 1, '#d6c59c');
+function drawGrandstand(context, worldX, worldY, width, height, roof) {
+  roundedRect(context, worldX + 4, worldY + 5, width, height, 2, '#123c4355');
+  roundedRect(context, worldX, worldY, width, height, 1, '#d6c59c');
   for (let seat = 5; seat < width; seat += 5) {
-    context.fillStyle = seat % 3 ? '#345f61' : '#d67653';context.fillRect(x + seat, y + 9, 3, 4);
-    context.fillStyle = '#f1e5b4';context.fillRect(x + seat, y + 4, 3, 3);
+    context.fillStyle = seat % 3 ? '#345f61' : '#d67653';context.fillRect(worldX + seat, worldY + 9, 3, 4);
+    context.fillStyle = '#f1e5b4';context.fillRect(worldX + seat, worldY + 4, 3, 3);
   }
-  roundedRect(context, x, y - 3, width, 7, 1, roof);
+  roundedRect(context, worldX, worldY - 3, width, 7, 1, roof);
 }
 
-function drawBoat(context, x, y, angle, color, scale) {
-  context.save();context.translate(x, y);context.rotate(angle);context.scale(scale, scale);
+function drawBoat(context, worldX, worldY, angle, color, scale) {
+  context.save();context.translate(worldX, worldY);context.rotate(angle);context.scale(scale, scale);
   context.fillStyle = '#c6e4d622';
   context.beginPath();context.moveTo(-34, -5);context.lineTo(-80, -21);context.lineTo(-70, 0);context.lineTo(-80, 21);context.lineTo(-34, 5);context.fill();
   context.fillStyle = '#143e4b';context.beginPath();context.ellipse(3, 4, 37, 13, 0, 0, Math.PI * 2);context.fill();
@@ -368,9 +374,9 @@ function drawBoat(context, x, y, angle, color, scale) {
   context.restore();
 }
 
-function drawFlag(context, x, y) {
-  context.strokeStyle = '#e6d5a5';context.lineWidth = 2;context.beginPath();context.moveTo(x, y);context.lineTo(x, y - 28);context.stroke();
+function drawFlag(context, worldX, worldY) {
+  context.strokeStyle = '#e6d5a5';context.lineWidth = 2;context.beginPath();context.moveTo(worldX, worldY);context.lineTo(worldX, worldY - 28);context.stroke();
   for (let row = 0; row < 3; row++) for (let column = 0; column < 4; column++) {
-    context.fillStyle = (row + column) % 2 ? '#16353c' : '#f1e8c7';context.fillRect(x + column * 4, y - 28 + row * 4, 4, 4);
+    context.fillStyle = (row + column) % 2 ? '#16353c' : '#f1e8c7';context.fillRect(worldX + column * 4, worldY - 28 + row * 4, 4, 4);
   }
 }

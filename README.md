@@ -23,7 +23,7 @@ With Node.js 22.18 or newer, run `node serve.ts --port 8087`, then open `http://
 | M | Toggle synthesized sound |
 | Enter | Start or race again |
 
-Brake **before** a yellow corner marker. Turn in, briefly hold Space to rotate the rear, then accelerate out. Clean on-road slides charge Surge; hold Shift on a straight to spend it. Cutting across the island cannot complete a lap: eight ordered checkpoints and a real finish crossing are required.
+Brake **before** a yellow corner marker. Turn in, briefly hold Space to rotate the rear, then accelerate out. Clean on-road slides charge Surge; contact interrupts charging, so hold your line and hold Shift on a straight to spend it. Recovery imposes a real two-second stop while rivals keep moving, not just a cosmetic timer penalty. Cutting across the island cannot complete a lap: eight ordered checkpoints and a real finish crossing are required.
 
 ## Coastal Cup
 
@@ -32,12 +32,15 @@ Brake **before** a yellow corner marker. Turn in, briefly hold Space to rotate t
 - **Kestrel:** balanced coupe, forgiving slides and quick recovery.
 - **Skiff:** short, grippy hatch with strong acceleration and precise corner exits.
 - **Needle:** slender open-wheel sprinter, faster straights and less forgiving braking.
-- Five named rivals anticipate corners and use modest bounded catch-up. Contact and off-road excursions cost momentum. Learning, Club and Pro adjust rival pace.
+- Five named rivals anticipate corners, choose passing lanes and use modest bounded catch-up (never teleporting or changing your position). Their chassis influence straight speed and cornering; wet-track pace is independently balanced. Contact and off-road excursions cost momentum. Learning, Club and Pro adjust rival pace.
+- Follow closely on a straight to **slipstream**: a small speed/acceleration advantage and extra Surge charge reward a clean approach. Move out to pass before contact costs the gain.
+- Lantern Reach runs after dark: warm quayside lamps, moving lighthouse light, rain, puddles and car headlight beams are all procedural, local Canvas art.
 - Three laps lead to a classified finish with race time, best lap and saved per-car/per-circuit personal lap records. Records work without an account or a network.
+- Finishers behind you still cross the line and receive their real race times. **Watch Your Race** replays the recorded car poses, including passes and slides; press C to change camera or P to pause. Replay never changes results or records. Enter starts a new race.
 
 ## Source and deterministic hand-in
 
-`game/main.js` handles input and the fixed-step loop; `race.js` owns the race state, classification and checkpoint lifecycle; `vehicles.js` owns handling and rivals; `tracks.js` owns the original spline circuits; `harbor-art.js` draws the original harbor; `renderer.js` draws cars, cameras and effects; `audio.js` synthesizes audio; `math.js` contains shared math. The only vendored code is the required, unchanged `vendor/makefun-game.ts` dossier library.
+`game/main.js` handles input and the fixed-step loop; `race.js` owns race state, classification and checkpoints; `vehicles.js` owns handling and rivals; `rival-tactics.js` owns drafting and passing-lane choices; `replay.js` owns recorded-race playback; `tracks.js` owns the original spline circuits; `harbor-art.js` draws the original harbor; `renderer.js` draws cars, cameras and effects; `audio.js` synthesizes audio; `math.js` contains shared math. The only vendored code is the required, unchanged `vendor/makefun-game.ts` dossier library.
 
 Run `mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts` to copy static game files and real browser screenshots and write the deterministic dossier. The entry requires no package installation and performs no network request. Screenshots are unedited browser captures of this game's own code.
 

@@ -1,4 +1,5 @@
 import { clamp, angleDelta, wrap } from './math.js';
+import { planRivalTraffic } from './rival-tactics.js';
 
 export const CHASSIS = [
   { name: 'Kestrel', shape: 'coupe', color: '#fa7750', maximum: 245, acceleration: 124, grip: 8.2, steering: 2.65, mass: 1, description: 'A nimble all-rounder. Generous slides, quick recovery.' },
@@ -15,7 +16,7 @@ export const RIVALS = [
 
 export function gridVehicle(circuit, chassis, progress, lane, options = {}) {
   const point = circuit.pointAt(progress, lane);
-  return { ...point, vx: 0, vy: 0, speed: 0, steering: 0, color: chassis.color, progress, previousTrackProgress: point.progress, lap: 0, checkpoints: 0, nextCheckpoint: circuit.length / 8, drift: 0, surge: 0, boosting: false, boostHeld: false, offroad: false, scrape: 0, finishTime: null, lapStart: 0, bestLap: Infinity, lapTimes: [], ...options, chassis };
+  return { ...point, vx: 0, vy: 0, speed: 0, steering: 0, lane, color: chassis.color, progress, previousTrackProgress: point.progress, lap: 0, checkpoints: 0, nextCheckpoint: circuit.length / 8, recoveryRemaining: 0, drift: 0, draft: 0, surge: 0, boosting: false, boostHeld: false, offroad: false, scrape: 0, finishTime: null, lapStart: 0, bestLap: Infinity, lapTimes: [], ...options, chassis };
 }
 
 export function drivePlayer(vehicle, input, circuit, seconds) {
@@ -31,13 +32,14 @@ export function drivePlayer(vehicle, input, circuit, seconds) {
   const projectedForward = vehicle.vx * Math.cos(vehicle.angle) + vehicle.vy * Math.sin(vehicle.angle);
   const projectedSideways = vehicle.vx * -Math.sin(vehicle.angle) + vehicle.vy * Math.cos(vehicle.angle);
   const nearest = circuit.nearest(vehicle);
+  vehicle.lane = nearest.lane;
   vehicle.offroad = nearest.distance > circuit.width / 2 - 4;
   const offroad = vehicle.offroad ? 1 : 0;
   const maySurge = input.surge && vehicle.surge > 0 && forward > 35 && !vehicle.offroad;
   vehicle.boosting = maySurge;
-  let acceleration = input.gas ? chassis.acceleration : 0;
+  let acceleration = input.gas ? chassis.acceleration + vehicle.draft * 14 : 0;
   if (input.brake) acceleration = forward > 5 ? -245 : -chassis.acceleration * .55;
-  const maximum = chassis.maximum * (circuit.config.wet ? .96 : 1) + (maySurge ? 76 : 0);
+  const maximum = chassis.maximum * (circuit.config.wet ? .96 : 1) + (maySurge ? 76 : 0) + vehicle.draft * 17;
   if (maySurge) {
     acceleration += 105;
     vehicle.surge = Math.max(0, vehicle.surge - seconds * 27);
@@ -55,22 +57,25 @@ export function drivePlayer(vehicle, input, circuit, seconds) {
   vehicle.speed = Math.hypot(vehicle.vx, vehicle.vy);
   const slip = Math.abs(angleDelta(Math.atan2(vehicle.vy, vehicle.vx), vehicle.angle));
   vehicle.drift = vehicle.speed > 55 && !vehicle.offroad && (handbrake || slip > .16) ? clamp(slip * 2.5 + (handbrake ? .25 : 0), 0, 1) : 0;
-  if (vehicle.drift && !maySurge) vehicle.surge = clamp(vehicle.surge + seconds * 15 * vehicle.drift, 0, 100);
+  if (vehicle.drift && !maySurge && vehicle.scrape < .2) vehicle.surge = clamp(vehicle.surge + seconds * 15 * vehicle.drift, 0, 100);
   vehicle.scrape = Math.max(0, vehicle.scrape - seconds * 2);
   return nearest;
 }
 
-export function driveRival(vehicle, circuit, player, elapsed, difficulty, seconds) {
+export function driveRival(vehicle, circuit, player, elapsed, difficulty, seconds, rivals = []) {
   if (vehicle.finishTime !== null) return;
   const corner = circuit.cornerSeverity(vehicle.progress, 90);
-  const base = (201 - Math.min(88, corner * 69)) * vehicle.pace * difficulty;
+  const handling = vehicle.chassis.grip > 9 ? .88 : vehicle.chassis.grip < 7 ? 1.13 : 1;
+  const cruise = 204 + (vehicle.chassis.maximum - 245) * .35;
+  const base = (cruise - Math.min(100, corner * 78) * handling) * vehicle.pace * difficulty;
   const relative = player.progress - vehicle.progress;
-  const catchup = clamp(relative / 900, -.055, .085);
-  const desired = base * (1 + catchup) * (circuit.config.wet ? .91 : 1);
+  const catchup = clamp(relative / 1400, -.16, .12);
+  const traffic = planRivalTraffic(vehicle,rivals,player,seconds);
+  const desired = base * (1 + catchup) * (circuit.config.wet ? .86 : 1) * traffic;
   const change = clamp(desired - vehicle.speed, -190 * seconds, 108 * seconds);
   vehicle.speed = Math.max(0, vehicle.speed + change);
   vehicle.progress += vehicle.speed * seconds;
-  const lane = vehicle.lane + Math.sin(vehicle.progress / 113 + vehicle.pace * 10) * 3;
+  const lane = vehicle.racingLane + Math.sin(vehicle.progress / 113 + vehicle.pace * 10) * 2;
   const point = circuit.pointAt(vehicle.progress, lane);
   vehicle.vx = Math.cos(point.angle) * vehicle.speed;
   vehicle.vy = Math.sin(point.angle) * vehicle.speed;
@@ -100,6 +105,7 @@ export function resolveVehicleContacts(player, rivals, seconds) {
       rival.speed = Math.max(90, rival.speed - Math.abs(impact) * .14);
     }
     player.scrape = .7;
+    player.surge = Math.max(0,player.surge - seconds * 8);
   }
 }
 

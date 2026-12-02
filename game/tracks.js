@@ -68,13 +68,13 @@ export class HarborCircuit {
       const horizontal = end.x - start.x;
       const vertical = end.y - start.y;
       const amount = clamp(((position.x - start.x) * horizontal + (position.y - start.y) * vertical) / (horizontal * horizontal + vertical * vertical), 0, 1);
-      const x = start.x + horizontal * amount;
-      const y = start.y + vertical * amount;
-      const squared = (position.x - x) ** 2 + (position.y - y) ** 2;
+      const worldX = start.x + horizontal * amount;
+      const worldY = start.y + vertical * amount;
+      const squared = (position.x - worldX) ** 2 + (position.y - worldY) ** 2;
       if (squared < closest) {
         closest = squared;
         const segmentLength = Math.hypot(horizontal, vertical);
-        nearest = { x, y, angle: start.angle, distance: Math.sqrt(squared), progress: wrap(start.distance + segmentLength * amount, this.length), corner: start.corner, lane: (position.x - x) * -Math.sin(start.angle) + (position.y - y) * Math.cos(start.angle) };
+        nearest = { x: worldX, y: worldY, angle: start.angle, distance: Math.sqrt(squared), progress: wrap(start.distance + segmentLength * amount, this.length), corner: start.corner, lane: (position.x - worldX) * -Math.sin(start.angle) + (position.y - worldY) * Math.cos(start.angle) };
       }
     }
     return nearest;

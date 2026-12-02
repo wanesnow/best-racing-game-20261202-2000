@@ -1,6 +1,8 @@
 import { HarborCircuit } from './tracks.js';
 import { CHASSIS, RIVALS, gridVehicle, drivePlayer, driveRival, resolveVehicleContacts, advancePlayerCheckpoints } from './vehicles.js';
 import { clamp, formatTime } from './math.js';
+import { updateDrafting } from './rival-tactics.js';
+import { RecordedRaceReplay } from './replay.js';
 
 export class CoastalGrandPrix {
   constructor(renderer, audio) {
@@ -18,6 +20,7 @@ export class CoastalGrandPrix {
     this.announcementUntil = 0;
     this.wallClock = 0;
     this.records = this.readRecords();
+    this.replay = new RecordedRaceReplay();
     this.setupGrid();
   }
 
@@ -31,7 +34,7 @@ export class CoastalGrandPrix {
     this.player = gridVehicle(this.circuit, CHASSIS[this.carIndex], -104, 12, { name: 'YOU', isPlayer: true });
     this.rivals = RIVALS.map((rival, index) => gridVehicle(this.circuit, CHASSIS[rival.chassis], -36 - Math.floor(index / 2) * 32, rival.lane, { ...rival, isPlayer: false }));
     this.renderer.prepare(this.circuit);
-    document.getElementById('venue-name').textContent = this.circuit.config.short;
+    document.getElementById('venue-name').textContent = this.circuit.config.short + (this.circuit.config.wet ? ' / AFTER DARK' : '');
   }
 
   start() {
@@ -41,6 +44,8 @@ export class CoastalGrandPrix {
     this.countdown = 3.6;
     this.countBeep = 4;
     this.followCamera = false;
+    this.replay.reset();
+    this.postFinishElapsed = 0;
     this.announcementUntil = Infinity;
     document.getElementById('race-chassis').textContent = `${CHASSIS[this.carIndex].name.toUpperCase()} / ${this.difficulty < .95 ? 'LEARNING' : this.difficulty > 1 ? 'PRO' : 'CLUB'}`;
     this.updatePanels();
@@ -53,7 +58,7 @@ export class CoastalGrandPrix {
   }
 
   togglePause() {
-    if (this.phase === 'racing' || this.phase === 'countdown') {
+    if (this.phase === 'racing' || this.phase === 'countdown' || this.phase === 'replay') {
       this.previousPhase = this.phase;
       this.phase = 'paused';
     } else if (this.phase === 'paused') this.phase = this.previousPhase;
@@ -61,12 +66,11 @@ export class CoastalGrandPrix {
   }
 
   recover() {
-    if (this.phase !== 'racing') return;
+    if (this.phase !== 'racing' || this.player.recoveryRemaining > 0) return;
     const recoveryProgress = Math.min(this.player.progress, this.player.nextCheckpoint - 16);
     const point = this.circuit.pointAt(recoveryProgress);
-    Object.assign(this.player, { x: point.x, y: point.y, angle: point.angle, vx: 0, vy: 0, speed: 0, surge: Math.max(0, this.player.surge - 15), progress: recoveryProgress, previousTrackProgress: point.progress });
-    this.elapsed += 2;
-    this.toast('BACK ON TRACK / +2 SECOND RECOVERY PENALTY');
+    Object.assign(this.player, { x: point.x, y: point.y, angle: point.angle, vx: 0, vy: 0, speed: 0, draft: 0, drift: 0, boosting: false, recoveryRemaining: 2, surge: Math.max(0, this.player.surge - 15), progress: recoveryProgress, previousTrackProgress: point.progress });
+    this.toast('RECOVERY / 2 SECOND STOP · RIVALS KEEP RACING');
   }
 
   update(seconds, input) {
@@ -82,19 +86,36 @@ export class CoastalGrandPrix {
       }
     } else if (this.phase === 'racing') {
       this.elapsed += seconds;
-      drivePlayer(this.player, input, this.circuit, seconds);
-      for (const rival of this.rivals) driveRival(rival, this.circuit, this.player, this.elapsed, this.difficulty, seconds);
-      resolveVehicleContacts(this.player, this.rivals, seconds);
+      if (this.player.recoveryRemaining > 0) this.player.recoveryRemaining = Math.max(0,this.player.recoveryRemaining - seconds);
+      else {
+        updateDrafting(this.player,this.rivals,seconds);
+        drivePlayer(this.player, input, this.circuit, seconds);
+      }
+      for (const rival of this.rivals) driveRival(rival, this.circuit, this.player, this.elapsed, this.difficulty, seconds,this.rivals);
+      if (!this.player.recoveryRemaining) resolveVehicleContacts(this.player, this.rivals, seconds);
       const lapTime = advancePlayerCheckpoints(this.player, this.circuit, this.elapsed);
       if (lapTime !== null) {
         this.audio.beep(660, .17, .4);
         this.toast(`${this.player.lap === 2 ? 'FINAL LAP' : 'LAP COMPLETE'} / ${formatTime(lapTime)}`);
       }
       this.renderer.emitDrivingEffects(this.player, seconds, this.wallClock);
+      this.replay.record(this);
       if (this.player.finishTime !== null) this.finish();
+    } else if (this.phase === 'replay') {
+      if (this.replay.update(this,seconds)) {
+        this.phase = 'finished';
+        this.announcementUntil = 0;
+        this.updatePanels();
+      } else this.renderer.emitDrivingEffects(this.player,seconds,this.wallClock);
+    } else if (this.phase === 'finished') {
+      this.postFinishElapsed += seconds;
+      this.player.speed *= Math.exp(-seconds * 4);
+      this.player.vx = 0;
+      this.player.vy = 0;
+      for (const rival of this.rivals) driveRival(rival,this.circuit,this.player,this.postFinishElapsed,this.difficulty,seconds,this.rivals);
     }
     if (this.phase !== 'paused') this.renderer.updateEffects(seconds);
-    this.audio.update(this.player, this.phase === 'racing');
+    this.audio.update(this.player, this.phase === 'racing' || this.phase === 'replay');
   }
 
   classification() {
@@ -107,8 +128,11 @@ export class CoastalGrandPrix {
   }
 
   finish() {
+    this.replay.record(this,true);
     this.phase = 'finished';
+    this.postFinishElapsed = this.elapsed;
     this.announcementUntil = 0;
+    this.toastUntil = 0;
     this.audio.finish();
     const key = `${this.trackIndex}-${this.carIndex}`;
     const previous = this.records[key];
@@ -122,7 +146,19 @@ export class CoastalGrandPrix {
     document.getElementById('result-place').textContent = `${position} / 6`;
     document.getElementById('result-time').textContent = formatTime(this.elapsed);
     document.getElementById('result-best').textContent = formatTime(this.player.bestLap);
-    document.getElementById('result-board').innerHTML = this.classification().map((vehicle, index) => `<li class="${vehicle.isPlayer ? 'you' : ''}"><span>${String(index + 1).padStart(2, '0')}</span><b>${vehicle.name} / ${vehicle.chassis.name.toUpperCase()}</b><small>${vehicle.finishTime === null ? 'ON TRACK' : formatTime(vehicle.finishTime)}</small></li>`).join('');
+    this.updateResultsBoard();
+    this.updatePanels();
+  }
+
+  updateResultsBoard() {
+    document.getElementById('result-board').innerHTML = this.classification().map((vehicle, index) => `<li class="${vehicle.isPlayer ? 'you' : ''}"><span>${String(index + 1).padStart(2, '0')}</span><b>${vehicle.name} / ${vehicle.chassis.name.toUpperCase()}</b><small>${vehicle.finishTime === null ? 'FINISHING…' : formatTime(vehicle.finishTime)}</small></li>`).join('');
+  }
+
+  watchReplay() {
+    if (this.phase !== 'finished' || !this.replay.begin(this)) return;
+    this.phase = 'replay';
+    this.renderer.prepare(this.circuit);
+    this.toast('RACE REPLAY / C CAMERA · P PAUSE · ENTER RACE AGAIN');
     this.updatePanels();
   }
 
@@ -134,6 +170,7 @@ export class CoastalGrandPrix {
   }
 
   updatePanels() {
+    document.getElementById('replay-badge').classList.toggle('hidden',this.phase !== 'replay' && !(this.phase === 'paused' && this.previousPhase === 'replay'));
     document.getElementById('garage').classList.toggle('hidden', this.phase !== 'garage');
     for (const id of ['race-hud', 'standings', 'telemetry']) document.getElementById(id).classList.toggle('hidden', this.phase === 'garage');
     document.getElementById('pause-panel').classList.toggle('hidden', this.phase !== 'paused');
@@ -141,6 +178,7 @@ export class CoastalGrandPrix {
   }
 
   updateHud() {
+    if (this.phase === 'finished') this.updateResultsBoard();
     const player = this.player;
     const cars = this.classification();
     const position = cars.indexOf(player) + 1;
@@ -156,11 +194,12 @@ export class CoastalGrandPrix {
     document.getElementById('speed').textContent = String(Math.round(player.speed * .85)).padStart(3, '0');
     document.getElementById('speed-meter').style.width = `${clamp(player.speed / (player.chassis.maximum + 76), 0, 1) * 203}px`;
     document.getElementById('surge-fill').style.width = `${player.surge}%`;
-    document.getElementById('surge-label').textContent = player.boosting ? 'SURGE ACTIVE!' : player.offroad ? 'OFF TRACK / EASE BACK ON' : player.drift > .2 ? 'CLEAN SLIDE / CHARGING' : player.surge > 12 ? 'SHIFT / RELEASE THE TIDE' : 'BUILD IT IN THE CORNERS';
+    document.getElementById('surge-label').textContent = player.recoveryRemaining > 0 ? `RECOVERY / ${Math.ceil(player.recoveryRemaining)}s` : player.boosting ? 'SURGE ACTIVE!' : player.offroad ? 'OFF TRACK / EASE BACK ON' : player.scrape > .2 ? 'CONTACT / MOMENTUM LOST' : player.drift > .2 ? 'CLEAN SLIDE / CHARGING' : player.draft > .25 ? 'SLIPSTREAM / CHARGING' : player.surge > 12 ? 'SHIFT / RELEASE THE TIDE' : 'BUILD IT IN THE CORNERS';
     document.getElementById('record-label').textContent = `PERSONAL BEST ${formatTime(this.records[`${this.trackIndex}-${this.carIndex}`])}`;
     document.getElementById('corner-name').textContent = this.circuit.config.corners[nearest.corner];
     const severity = this.circuit.cornerSeverity(nearest.progress);
-    document.getElementById('corner-advice').textContent = player.offroad ? 'Ease off. Rejoin gently, or press R to recover.' : severity > .65 ? 'Brake before turning. Let the rear rotate, then accelerate out.' : 'Build speed. A clean exit beats a late brake.';
+    const wrongWay = player.speed > 45 && Math.cos(Math.atan2(player.vy,player.vx) - nearest.angle) < -.45;
+    document.getElementById('corner-advice').textContent = player.offroad ? 'Ease off. Rejoin gently, or press R to recover.' : wrongWay ? 'WRONG WAY. Turn around, or press R to recover.' : severity > .65 ? 'Brake before turning. Let the rear rotate, then accelerate out.' : 'Build speed. A clean exit beats a late brake.';
     document.getElementById('leaderboard').innerHTML = cars.map((vehicle, index) => `<li class="${vehicle.isPlayer ? 'you' : ''}"><span class="rank">${String(index + 1).padStart(2, '0')}</span><i style="background:${vehicle.color}"></i><b>${vehicle.name}</b><small>${vehicle.finishTime !== null ? 'FIN' : index === 0 ? 'LEAD' : '+' + Math.max(0, (leader.progress - vehicle.progress) / 180).toFixed(1)}</small></li>`).join('');
     const announce = document.getElementById('announcement');
     const countdown = this.phase === 'countdown';

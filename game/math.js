@@ -18,9 +18,9 @@ export function seededRandom(seed) {
     return (state >>> 0) / 4294967296;
   };
 }
-export function roundedRect(context, x, y, width, height, radius, fill) {
+export function roundedRect(context, worldX, worldY, width, height, radius, fill) {
   context.fillStyle = fill;
   context.beginPath();
-  context.roundRect(x, y, width, height, radius);
+  context.roundRect(worldX, worldY, width, height, radius);
   context.fill();
 }

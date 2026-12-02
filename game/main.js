@@ -33,12 +33,12 @@ window.addEventListener('keydown', event => {
   if (event.code === 'KeyR') race.recover();
   if (event.code === 'KeyC') race.followCamera = !race.followCamera;
   if (event.code === 'KeyM') toggleSound();
-  if (event.code === 'Enter' && (race.phase === 'garage' || race.phase === 'finished')) race.start();
+  if (event.code === 'Enter' && ['garage','finished','replay'].includes(race.phase)) race.start();
 });
 window.addEventListener('keyup', event => keys.delete(event.code));
 window.addEventListener('blur', () => {
   keys.clear();
-  if (race.phase === 'racing' || race.phase === 'countdown') race.togglePause();
+  if (['racing','countdown','replay'].includes(race.phase)) race.togglePause();
 });
 
 document.getElementById('track-select').addEventListener('click', event => {
@@ -60,6 +60,7 @@ document.getElementById('difficulty').addEventListener('change', event => race.d
 document.getElementById('start-button').addEventListener('click', () => race.start());
 document.getElementById('again-button').addEventListener('click', () => race.start());
 document.getElementById('garage-button').addEventListener('click', () => race.garage());
+document.getElementById('replay-button').addEventListener('click', () => race.watchReplay());
 document.getElementById('resume-button').addEventListener('click', () => race.togglePause());
 document.getElementById('quit-button').addEventListener('click', () => race.garage());
 document.getElementById('sound-button').addEventListener('click', toggleSound);
