@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#102f35">
+  <title>Tideline — Breakwater Grand Prix</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect rx='16' width='64' height='64' fill='%23102f35'/%3E%3Cpath d='M12 20h40v10H38v24H26V30H12z' fill='%23f66b46'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main id="shell" aria-label="Tideline racing game">
+    <canvas id="race-canvas" width="1280" height="800" aria-label="Overhead view of the harbor circuit"></canvas>
+    <header class="masthead">
+      <div class="brand"><span class="brand-mark">T</span><div><h1>TIDELINE<span>®</span></h1><p>BREAKWATER GRAND PRIX</p></div></div>
+      <div class="venue"><span class="live-dot"></span><span id="venue-name">SALTGLASS HARBOR</span><small>COASTAL RACING CLUB · SEASON 01</small></div>
+      <button id="sound-button" class="small-button" aria-label="Toggle sound">SOUND OFF</button>
+    </header>
+    <section id="race-hud" class="race-hud hidden" aria-label="Race information">
+      <div class="hud-cell"><span class="eyebrow">LAP / 3</span><strong id="lap">01</strong><div id="lap-pips" class="pips"><i></i><i></i><i></i></div></div>
+      <div class="hud-cell"><span class="eyebrow">POSITION / 6</span><strong id="position">06</strong><small id="gap">CHASING THE PACK</small></div>
+      <div class="hud-cell timing"><span class="eyebrow">RACE TIME</span><strong id="race-time">0:00.000</strong><small>BEST LAP <span id="best-lap">—</span></small></div>
+      <div class="session-label"><span class="eyebrow">COASTAL CUP</span><b id="race-chassis">KESTREL / CLUB</b><small>3 LAPS · 6 DRIVERS · ONE TIDELINE</small></div>
+    </section>
+    <aside id="garage" class="garage">
+      <div class="edition">01 / THE COASTAL CUP</div><h2>Chase the tide.<br><em>Own the corner.</em></h2>
+      <p class="intro">Six racers. Three laps. Brake early, slide clean, turn your drift into a burst of speed.</p>
+      <label class="eyebrow">01 / CHOOSE YOUR CIRCUIT</label>
+      <div id="track-select" class="choices"><button data-track="0" class="selected"><b>Saltglass Harbor</b><span>FLOWING · DRY · 14 CORNERS</span></button><button data-track="1"><b>Lantern Reach</b><span>TECHNICAL · WET · TIGHT CHICANE</span></button></div>
+      <label class="eyebrow">02 / FIND YOUR LINE</label>
+      <div id="car-select" class="car-choices"><button data-car="0" class="selected"><span class="car-icon kestrel"></span><b>Kestrel</b><small>BALANCED</small></button><button data-car="1"><span class="car-icon skiff"></span><b>Skiff</b><small>GRIP</small></button><button data-car="2"><span class="car-icon needle"></span><b>Needle</b><small>SPEED</small></button></div>
+      <p id="car-description" class="car-description">A nimble all-rounder. Generous slides, quick recovery.</p>
+      <div class="difficulty"><label class="eyebrow" for="difficulty">RIVAL PACE</label><select id="difficulty"><option value="0.86">LEARNING</option><option value="1" selected>CLUB</option><option value="1.1">PRO</option></select></div>
+      <button id="start-button" class="start-button">LIGHTS OUT <span>↗</span></button>
+      <div class="garage-tip"><b>YOUR FIRST RACE</b><span>Hold ↑ to go. Tap ← / → to turn.<br>Brake before the yellow corner marks.</span></div>
+    </aside>
+    <aside id="standings" class="standings hidden"><div class="standings-title"><span class="eyebrow">LIVE CLASSIFICATION</span><span class="live-dot"></span></div><ol id="leaderboard"></ol><div class="corner-tip"><span class="eyebrow">THE NEXT CORNER</span><b id="corner-name">BREAKWATER STRAIGHT</b><p id="corner-advice">A clean exit beats a late brake.</p></div><div class="track-legend"><span><i class="legend-player"></i> YOU</span><span><i class="legend-rival"></i> RIVALS</span><span><i class="legend-line"></i> FINISH</span></div></aside>
+    <section id="telemetry" class="telemetry hidden"><div class="speed-block"><strong id="speed">000</strong><span>KM/H</span><div id="speed-meter"></div></div><div class="surge-block"><div><span class="eyebrow">DRIFT → SURGE</span><b id="surge-label">BUILD IT IN THE CORNERS</b></div><div class="surge-meter"><i id="surge-fill"></i></div><small>SPACE TO SLIDE · SHIFT TO RELEASE</small></div><div class="lap-block"><span class="eyebrow">CURRENT LAP</span><b id="lap-time">0:00.000</b><small id="record-label">PERSONAL BEST —</small></div></section>
+    <div id="announcement" class="announcement hidden"><span id="announcement-label">THE COASTAL CUP</span><strong id="announcement-text">3</strong><small id="announcement-detail">GET READY</small></div>
+    <div id="toast" class="toast hidden" role="status"></div>
+    <section id="pause-panel" class="modal hidden" aria-label="Paused"><span class="eyebrow">TAKE A BREATH</span><h2>Race paused.</h2><p>The tide can wait.</p><button id="resume-button" class="start-button">BACK TO THE LINE ↗</button><button id="quit-button" class="secondary-button">RETURN TO GARAGE</button></section>
+    <section id="results" class="results hidden" aria-label="Race results"><span class="eyebrow">COASTAL CUP / CLASSIFIED</span><h2 id="result-title">Across the tideline.</h2><p id="result-subtitle">Three laps. Every corner earned.</p><div class="result-stats"><div><span>POSITION</span><b id="result-place">1 / 6</b></div><div><span>RACE TIME</span><b id="result-time">1:24.020</b></div><div><span>BEST LAP</span><b id="result-best">0:27.332</b></div></div><ol id="result-board"></ol><button id="again-button" class="start-button">ONE MORE TIDE ↗</button><button id="garage-button" class="secondary-button">CHANGE CAR / CIRCUIT</button></section>
+    <footer><span>ORIGINAL COASTAL MOTORSPORT</span><span class="keyboard-help">↑ W GAS <i>·</i> ↓ S BRAKE <i>·</i> ← → STEER <i>·</i> SPACE DRIFT <i>·</i> SHIFT SURGE <i>·</i> R RECOVER <i>·</i> C CAMERA <i>·</i> P PAUSE</span><span id="offline-label">100% OFFLINE</span></footer>
+  </main>
+  <script type="module" src="main.js"></script>
+</body>
+</html>
